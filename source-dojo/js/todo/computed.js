@@ -1,8 +1,7 @@
 // TODO: Remove this file once Dojo provides this feature out-of-the-box.
 define([
-	'dojo/_base/array',
 	'dojo/has'
-], function (array, has) {
+], function (has) {
 	'use strict';
 
 	var arrayProto = Array.prototype;
@@ -36,9 +35,9 @@ define([
 	}
 
 	function getProps(list) {
-		return array.map(list, function (p) {
+		return list.map(function (p) {
 			return p.each ?
-				array.map(p.target, function (entry) {
+				p.target.map(function (entry) {
 					return entry.get ? entry.get(p.targetProp) : entry[p.targetProp];
 				}) :
 				p.target.get ? p.target.get(p.targetProp) :
@@ -77,7 +76,7 @@ define([
 	 * </caption>
 	 * computed(stateful, 'totalNameLength', function(names){
 	 *     var total = 0;
-	 *     array.forEach(names, function(name){
+	 *     names.forEach(function(name){
 	 *         total += name.length;
 	 *     });
 	 *     return total;
@@ -112,7 +111,7 @@ define([
 		}
 
 		var deps = arrayProto.slice.call(arguments, 3);
-		var hDep = array.map(deps, function (dep, index) {
+		var hDep = deps.map(function (dep, index) {
 			function observeEntry(entry) {
 				return watch(entry, dep.targetProp, function () {
 					applyComputed(getProps(deps));
@@ -123,11 +122,11 @@ define([
 				throw new Error('Wildcard property cannot be used for computed properties.');
 			} else if (dep.each) {
 				var hArray;
-				var hEntry = array.map(dep.target, observeEntry);
+				var hEntry = dep.target.map(observeEntry);
 
 				if (dep.target && typeof dep.target.watchElements === 'function') {
 					hArray = dep.target.watchElements(function (idx, removals, adds) {
-						removeHandles(arrayProto.splice.apply(hEntry, [idx, removals.length].concat(array.map(adds, observeEntry))));
+						removeHandles(arrayProto.splice.apply(hEntry, [idx, removals.length].concat(adds.map(observeEntry))));
 						applyComputed(getProps(deps));
 					});
 				} else {
