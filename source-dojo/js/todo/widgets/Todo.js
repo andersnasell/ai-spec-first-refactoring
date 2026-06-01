@@ -1,6 +1,5 @@
 define([
 	'dojo/_base/declare',
-	'dojo/_base/lang',
 	'dojo/Stateful',
 	'dijit/registry',
 	'dijit/_WidgetBase',
@@ -13,7 +12,6 @@ define([
 	'./TodoEscape',
 	'./TodoFocus'
 ], function (declare,
-	lang,
 	Stateful,
 	registry,
 	_WidgetBase,
@@ -50,17 +48,18 @@ define([
 
 		invokeSaveEdits: function () {
 			// For handling input's blur event, make sure change event has been fired
-			return new Promise(lang.hitch(this, function (resolve, reject) {
-				setTimeout(lang.hitch(this, function () {
-					Promise.resolve(this.saveEdits()).then(resolve, reject);
-				}), 0);
-			}));
+			var self = this;
+			return new Promise(function (resolve, reject) {
+				setTimeout(function () {
+					Promise.resolve(self.saveEdits()).then(resolve, reject);
+				}, 0);
+			});
 		},
 
 		saveEdits: function (event) {
 			var progress;
 			var originalTitle = this.get('originalTitle');
-			var newTitle = lang.trim(this.target.get('title'));
+			var newTitle = this.target.get('title').trim();
 			var goAhead = this.get('isEditing') && newTitle !== originalTitle;
 			var blur = !event;
 			if (blur || goAhead) {
@@ -74,12 +73,13 @@ define([
 				}
 			}
 			if (blur || goAhead) {
-				progress = Promise.resolve(progress).then(lang.hitch(this, function () {
-					this.todosWidget.set('editedTodo', null);
-				}), lang.hitch(this, function (e) {
-					this.todosWidget.set('editedTodo', null);
+				var self = this;
+				progress = Promise.resolve(progress).then(function () {
+					self.todosWidget.set('editedTodo', null);
+				}, function (e) {
+					self.todosWidget.set('editedTodo', null);
 					throw e;
-				}));
+				});
 			}
 			if (event && event.type === 'submit') {
 				event.preventDefault();
@@ -104,7 +104,10 @@ define([
 		},
 
 		removeTodo: function () {
-			return Promise.resolve(this.todosWidget.removeTodo(this.target)).then(lang.hitch(this, this.destroyRecursive));
+			var self = this;
+			return Promise.resolve(this.todosWidget.removeTodo(this.target)).then(function () {
+				self.destroyRecursive();
+			});
 		}
 	});
 });

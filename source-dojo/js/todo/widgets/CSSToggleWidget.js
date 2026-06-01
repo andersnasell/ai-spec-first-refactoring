@@ -1,9 +1,8 @@
 define([
 	"dojo/_base/declare",
-	"dojo/_base/lang",
 	"dojo/dom-class",
 	"dijit/_WidgetBase"
-], function(declare, lang, domClass, _WidgetBase){
+], function(declare, domClass, _WidgetBase){
 	return declare(_WidgetBase, {
 		// summary:
 		//		Widget supporting widget attributes with classExists type.
@@ -39,7 +38,7 @@ define([
 			var callee = arguments.callee;
 			(function(){ return Array.isArray(commands) ? commands.slice(0) : [commands]; })(arguments.length >= 3 ? commands : this.attributeMap[attr]).forEach(function(command){
 				command.type != "classExists" ?
-				 this.inherited("_attrToDom", lang.mixin([attr, value, command], {callee: callee})) :
+				 this.inherited("_attrToDom", Object.assign([attr, value, command], {callee: callee})) :
 				 domClass.toggle(this[command.node || "domNode"], command.className || attr, value);
 			}, this);
 		}

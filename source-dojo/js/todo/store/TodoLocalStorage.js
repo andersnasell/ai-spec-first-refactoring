@@ -1,12 +1,11 @@
 // TODO: Remove this file once Dojo provides this feature out-of-the-box.
 define([
 	'dojo/_base/declare',
-	'dojo/_base/lang',
 	'dojo/has',
 	'dojo/json',
 	'dojo/store/util/QueryResults',
 	'dojo/store/util/SimpleQueryEngine'
-], function (declare, lang, has, json, QueryResults, SimpleQueryEngine) {
+], function (declare, has, json, QueryResults, SimpleQueryEngine) {
 	'use strict';
 
 	has.add('array-findindex-api', typeof Array.prototype.findIndex === 'function');
@@ -61,7 +60,7 @@ define([
 		 * @param {Object} props The proerties to mix into this instance.
 		 */
 		postscript: function (props) {
-			lang.mixin(this, props);
+			Object.assign(this, props);
 		},
 
 		/**
