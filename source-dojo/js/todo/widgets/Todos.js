@@ -1,6 +1,5 @@
 define([
 	'dojo/_base/declare',
-	'dojo/_base/lang',
 	'dojo/router',
 	'dojo/Stateful',
 	'dijit/_WidgetBase',
@@ -18,7 +17,6 @@ define([
 	'./CSSToggleWidget',
 	'./TodoEnter'
 ], function (declare,
-	lang,
 	router,
 	Stateful,
 	_WidgetBase,
@@ -112,13 +110,13 @@ define([
 			this.queryStore();
 
 			// Set up router
-			this.own(router.register(/.*/, lang.hitch(this, function (event) {
+			this.own(router.register(/.*/, (event) => {
 				var table = {
 					'/active': 'active',
 					'/completed': 'completed'
 				};
 				this.set('status', table[event.newPath] || '');
-			})));
+			}));
 			router.startup();
 
 			// Set up computed properties
@@ -127,7 +125,7 @@ define([
 				completed: true
 			};
 
-			this.own(computed(this, 'filteredTodos', lang.hitch(this, function (completed, status) {
+			this.own(computed(this, 'filteredTodos', (completed, status) => {
 				var todos = this.get('todos');
 				if (!status) {
 					return todos;
@@ -140,7 +138,7 @@ define([
 					}
 					return filteredTodos;
 				}
-			}), lang.mixin(at(this.get('todos'), 'completed'), {each: true}), at(this, 'status')));
+			}, Object.assign(at(this.get('todos'), 'completed'), {each: true}), at(this, 'status')));
 
 			this.own(computed(this, 'remainingCount', function (completed) {
 				var count = 0;
@@ -148,7 +146,7 @@ define([
 					count += +!completed[i];
 				}
 				return count;
-			}, lang.mixin(at(this.get('todos'), 'completed'), {each: true})));
+			}, Object.assign(at(this.get('todos'), 'completed'), {each: true})));
 
 			this.own(computed(this, 'completedCount', function (completed) {
 				var count = 0;
@@ -156,7 +154,7 @@ define([
 					count += +completed[i];
 				}
 				return count;
-			}, lang.mixin(at(this.get('todos'), 'completed'), {each: true})));
+			}, Object.assign(at(this.get('todos'), 'completed'), {each: true})));
 
 			this.own(computed(this, 'areAllChecked', function (remainingCount) {
 				return remainingCount === 0;
@@ -167,7 +165,7 @@ define([
 
 		addTodo: function (event) {
 			var ret;
-			var title = lang.trim(this.get('newTodo'));
+			var title = this.get('newTodo').trim();
 			if (title.length > 0) {
 				this.set('saving', true);
 				var data = {
@@ -190,7 +188,7 @@ define([
 
 		saveTodo: function (todo, originalTitle, originalCompleted) {
 			this.set('saving', true);
-			var data = lang.mixin({}, todo);
+			var data = Object.assign({}, todo);
 			delete data.isEditing;
 			var self = this;
 			return Promise.resolve(this.putStore(data)).then(function () {

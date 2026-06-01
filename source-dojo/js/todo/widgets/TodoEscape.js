@@ -1,8 +1,7 @@
 define([
 	'dojo/_base/declare',
-	'dojo/_base/lang',
 	'dijit/_WidgetBase'
-], function (declare, lang, _WidgetBase) {
+], function (declare, _WidgetBase) {
 	// To use Dojo's super call method, inherited()
 	/*jshint strict:false*/
 
@@ -15,11 +14,11 @@ define([
 	return declare(_WidgetBase, {
 		postCreate: function () {
 			this.inherited(arguments);
-			this.on('keydown', lang.hitch(this, function (event) {
+			this.on('keydown', (event) => {
 				if (event.keyCode === ESCAPE_KEY) {
 					this.emit('escape');
 				}
-			}));
+			});
 		}
 	});
 });
