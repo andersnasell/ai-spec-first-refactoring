@@ -91,8 +91,8 @@ function parseChangeRequest(filePath) {
 // ---------------------------------------------------------------------------
 // Output path helpers
 // Input:  change-requests/phase1c-replace-dojo-lang.md
-// Scope:  extracted-docs/LAYER4_phase1c-replace-dojo-lang_scope.md
-// Detail: extracted-docs/LAYER4_phase1c-replace-dojo-lang_detail_Todo-js.md
+// Scope:  ai-specifications/LAYER4_phase1c-replace-dojo-lang_scope.md
+// Detail: ai-specifications/LAYER4_phase1c-replace-dojo-lang_detail_Todo-js.md
 // ---------------------------------------------------------------------------
 
 function baseName(inputPath) {
@@ -100,12 +100,14 @@ function baseName(inputPath) {
 }
 
 function scopePath(inputPath) {
-  return path.join(ROOT, 'extracted-docs', `LAYER4_${baseName(inputPath)}_scope.md`);
+  return path.join(ROOT, 'ai-specifications', `LAYER4_${baseName(inputPath)}_scope.md`);
 }
 
 function detailPath(inputPath, filePath) {
-  const safeFile = filePath.replace(/\//g, '-').replace(/\./g, '-');
-  return path.join(ROOT, 'extracted-docs', `LAYER4_${baseName(inputPath)}_detail_${safeFile}.md`);
+  // Use __ as separator so directory names containing hyphens (e.g. svelte-app)
+  // are preserved correctly and can be reversed unambiguously.
+  const safeFile = filePath.replace(/\//g, '__').replace(/\./g, '__');
+  return path.join(ROOT, 'ai-specifications', `LAYER4_${baseName(inputPath)}_detail_${safeFile}.md`);
 }
 
 // ---------------------------------------------------------------------------
@@ -259,6 +261,7 @@ async function callClaude(systemPrompt, userContent, maxTokens = 8192) {
       'Content-Type': 'application/json',
       'x-api-key': API_KEY,
       'anthropic-version': '2023-06-01',
+      'anthropic-beta': 'prompt-caching-2024-07-31',
     },
     body: JSON.stringify({
       model: MODEL,
@@ -277,6 +280,15 @@ async function callClaude(systemPrompt, userContent, maxTokens = 8192) {
 
   if (data.stop_reason === 'max_tokens') {
     console.warn('  ⚠ Response hit max_tokens limit — output may be truncated.');
+  }
+
+  // Log cache usage if available
+  if (data.usage) {
+    const u = data.usage;
+    const cacheInfo = [];
+    if (u.cache_creation_input_tokens) cacheInfo.push(`cache write: ${u.cache_creation_input_tokens}`);
+    if (u.cache_read_input_tokens)     cacheInfo.push(`cache hit: ${u.cache_read_input_tokens}`);
+    if (cacheInfo.length) console.log(`    ⚡ ${cacheInfo.join(', ')} tokens`);
   }
 
   return data.content[0].text;
@@ -302,20 +314,21 @@ function parseAffectedFilesFromScope(scopeDoc) {
   const searchText = sectionMatch[1];
 
   // Match table rows: | `path/to/file.js` | reason |
-  const tableRe = /\|\s*`([^`]+\.(js|html))`\s*\|/g;
+  // Extended to match .js, .html, .svelte files in any directory
+  const tableRe = /\|\s*`([^`]+\.(js|html|svelte))`\s*\|/g;
   let m;
   while ((m = tableRe.exec(searchText)) !== null) {
     files.add(m[1].replace(/^source-dojo\//, '').trim());
   }
 
   // Match bold paths: **`path/to/file.js`**
-  const boldRe = /\*\*`([^`]+\.(js|html))`\*\*/g;
+  const boldRe = /\*\*`([^`]+\.(js|html|svelte))`\*\*/g;
   while ((m = boldRe.exec(searchText)) !== null) {
     files.add(m[1].replace(/^source-dojo\//, '').trim());
   }
 
   // Match numbered/bulleted paths
-  const bulletRe = /(?:^\d+\.\s+|^[-*]\s+)\**`?((?:source-dojo\/)?(?:js\/[^\s`*]+\.js|index\.html))`?\**/gm;
+  const bulletRe = /(?:^\d+\.\s+|^[-*]\s+)\**`?((?:source-dojo\/|svelte-app\/)?(?:[^\s`*]+\.(js|html|svelte)))`?\**/gm;
   while ((m = bulletRe.exec(searchText)) !== null) {
     files.add(m[1].replace(/^source-dojo\//, '').trim());
   }
@@ -378,13 +391,25 @@ async function runPass1(changeRequest, inputPath) {
   const layer2    = readLayer('LAYER2_ARCHITECTURE.md');
   const layer3    = readLayer('LAYER3_IMPLEMENTATION.md');
 
+  // Use content blocks — cache Layer 2 + 3 (stable), don't cache inventory/request
   const prompt = [
-    `# Change Request\n\n${changeRequest}\n\n---\n\n`,
-    `# Layer 2: Framework-Agnostic Architecture\n\n${layer2}\n\n---\n\n`,
-    `# Layer 3: Framework-Specific Implementation\n\n${layer3}\n\n---\n\n`,
-    `# Module Inventory\n\n${inventory}\n\n`,
-    `Produce the scope analysis now.\n`,
-  ].join('');
+    {
+      type: 'text',
+      text: [
+        `# Layer 2: Framework-Agnostic Architecture\n\n${layer2}\n\n---\n\n`,
+        `# Layer 3: Framework-Specific Implementation\n\n${layer3}`,
+      ].join(''),
+      cache_control: { type: 'ephemeral' },
+    },
+    {
+      type: 'text',
+      text: [
+        `\n\n---\n\n# Change Request\n\n${changeRequest}\n\n---\n\n`,
+        `# Module Inventory\n\n${inventory}\n\n`,
+        `Produce the scope analysis now.\n`,
+      ].join(''),
+    },
+  ];
 
   console.log(`  Prompt size: ${(prompt.length / 1024).toFixed(1)} KB`);
   console.log('  Sending to Claude API...');
@@ -405,18 +430,14 @@ for a single file in a Layer 4 change specification.
 
 You will be given:
 1. The scope analysis (which files are affected and why)
-2. Documentation layers (Layer 2 and Layer 3)
-3. ONE source file — the file to be changed
+2. Documentation layers (Layer 2, Layer 3, and optionally Layer 3b for Svelte decisions)
+3. Either: a reference implementation to translate, or a new-file instruction
 
-Your task: Produce a precise, complete change specification for this ONE file only.
-
-Output this exact structure:
+For EXISTING files being modified, output this structure:
 
 # Layer 4 Detail: [filename]
 
 ## Changes required
-
-For each change in this file:
 
 ### Change N — [short description]
 
@@ -435,14 +456,53 @@ For each change in this file:
 ---
 
 ## Constraints for this file
-What must not change in this file.
+## Verification
+
+For NEW files being generated (Svelte components), output this structure:
+
+# Layer 4 Detail: [filename]
+
+## Component specification
+
+### Props
+List all $props() with types and descriptions.
+
+### State
+List all $state() declarations with initial values.
+
+### Derived values
+List all $derived() expressions.
+
+### Events dispatched
+List all events dispatched to parent with payload shape.
+
+### Actions used
+List Svelte actions from src/actions/ and how they are applied.
+
+### Template structure
+Describe the HTML structure with key bindings and event handlers.
+
+### Complete implementation
+
+\`\`\`svelte
+<!-- filename: ComponentName.svelte -->
+<script>
+  // complete script section
+</script>
+
+<!-- complete template -->
+
+<style>
+  /* scoped styles if needed */
+</style>
+\`\`\`
 
 ## Verification
-How to confirm this file was changed correctly.
+How to confirm this component is correct.
 
-Be precise and complete. Show the COMPLETE before/after for each change,
-not just the changed lines. This document is the sole input to the
-automated implementation step.`;
+Be precise and complete. The implementation in the code block must be
+complete and directly usable — not pseudocode or abbreviated.`;
+
 
 async function runPass2(scope, inputPath, affectedFiles) {
   console.log('\n--- Pass 2: Per-File Detail ---');
@@ -450,29 +510,76 @@ async function runPass2(scope, inputPath, affectedFiles) {
 
   const layer2 = readLayer('LAYER2_ARCHITECTURE.md');
   const layer3 = readLayer('LAYER3_IMPLEMENTATION.md');
+  const layer3b = readLayer('LAYER3B_SVELTE.md');
   const detailPaths = [];
 
   for (const relFilePath of affectedFiles) {
-    const absFilePath = path.join(ROOT, 'source-dojo', relFilePath);
+    // Determine where to read the reference file from.
+    // For svelte-app/ paths: look for the matching Dojo source file.
+    // For source-dojo/ paths: read directly.
+    let absFilePath;
+    let referenceNote = '';
+    let isNewFile     = false;
 
-    if (!fs.existsSync(absFilePath)) {
-      console.warn(`  ⚠ File not found: source-dojo/${relFilePath} — skipping`);
-      continue;
+    if (relFilePath.startsWith('svelte-app/') || relFilePath.endsWith('.svelte')) {
+      // New Svelte file — find Dojo reference by basename
+      const baseName  = path.basename(relFilePath, path.extname(relFilePath));
+      const dojoWidget = path.join(ROOT, 'source-dojo', 'js', 'todo', 'widgets', `${baseName}.js`);
+      const dojoStore  = path.join(ROOT, 'source-dojo', 'js', 'todo', 'store', `${baseName}.js`);
+
+      if (fs.existsSync(dojoWidget)) {
+        absFilePath   = dojoWidget;
+        referenceNote = `Reference Dojo implementation: source-dojo/js/todo/widgets/${baseName}.js`;
+      } else if (fs.existsSync(dojoStore)) {
+        absFilePath   = dojoStore;
+        referenceNote = `Reference Dojo implementation: source-dojo/js/todo/store/${baseName}.js`;
+      } else {
+        absFilePath   = null;
+        isNewFile     = true;
+        referenceNote = 'No matching Dojo source — generate from spec alone';
+      }
+    } else {
+      absFilePath = path.join(ROOT, 'source-dojo', relFilePath);
+      if (!fs.existsSync(absFilePath)) {
+        console.warn(`  ⚠ File not found: source-dojo/${relFilePath} — skipping`);
+        continue;
+      }
     }
 
     console.log(`\n  Processing: ${relFilePath}`);
+    if (referenceNote) console.log(`  ${referenceNote}`);
 
-    const fileContent = fs.readFileSync(absFilePath, 'utf-8');
+    const fileContent = absFilePath ? fs.readFileSync(absFilePath, 'utf-8') : '';
     const ext         = path.extname(relFilePath).slice(1) || 'js';
 
+    // File section — reference implementation or new file instruction
+    const fileSection = isNewFile
+      ? `\n\n---\n\n# File to generate: ${relFilePath}\n\nThis is a NEW file. Generate a complete implementation spec.\n`
+      : [
+          `\n\n---\n\n# Reference implementation: ${absFilePath ? path.relative(ROOT, absFilePath) : relFilePath}\n\n`,
+          `Target output: ${relFilePath}\n\n`,
+          `\`\`\`${ext}\n${fileContent}\n\`\`\`\n\n`,
+          `Produce the complete Svelte 5 implementation spec for the target file.\n`,
+        ].join('');
+
+    // Cache Layer 2 + 3 + 3b + scope — stable across all file calls in Pass 2
+    const layer3bSection = layer3b ? `\n\n---\n\n# Layer 3b: Svelte 5 Design Decisions\n\n${layer3b}` : '';
     const prompt = [
-      `# Scope Analysis (approved)\n\n${scope}\n\n---\n\n`,
-      `# Layer 2: Framework-Agnostic Architecture\n\n${layer2}\n\n---\n\n`,
-      `# Layer 3: Framework-Specific Implementation\n\n${layer3}\n\n---\n\n`,
-      `# File to specify: source-dojo/${relFilePath}\n\n`,
-      `\`\`\`${ext}\n${fileContent}\n\`\`\`\n\n`,
-      `Produce the complete change detail for this file only.\n`,
-    ].join('');
+      {
+        type: 'text',
+        text: [
+          `# Layer 2: Framework-Agnostic Architecture\n\n${layer2}\n\n---\n\n`,
+          `# Layer 3: Framework-Specific Implementation\n\n${layer3}`,
+          layer3bSection,
+          `\n\n---\n\n# Scope Analysis (approved)\n\n${scope}`,
+        ].join(''),
+        cache_control: { type: 'ephemeral' },
+      },
+      {
+        type: 'text',
+        text: fileSection,
+      },
+    ];
 
     console.log(`    Prompt size: ${(prompt.length / 1024).toFixed(1)} KB`);
 
@@ -490,7 +597,7 @@ async function runPass2(scope, inputPath, affectedFiles) {
 // ---------------------------------------------------------------------------
 
 function readLayer(filename) {
-  const p = path.join(ROOT, 'extracted-docs', filename);
+  const p = path.join(ROOT, 'ai-specifications', filename);
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf-8') : '';
 }
 
@@ -548,7 +655,7 @@ async function main() {
       console.log('\n⚠  REVIEW REQUIRED before running Pass 2.');
       console.log('  Check the affected files list is correct.');
       console.log('\nWhen satisfied, run Pass 2:');
-      console.log(`  node --env-file=.env generate-layer4.js ${path.relative(ROOT, inputPath)} --detail-only\n`);
+      console.log(`  node --env-file=.env generate-layer4.js ../${path.relative(ROOT, inputPath)} --detail-only\n`);
       return;
     }
 
@@ -598,7 +705,7 @@ async function main() {
   console.log('  Check: is the pass criterion correct?');
   console.log('\nWhen satisfied, apply with:');
   const base = baseName(inputPath);
-  console.log(`  node --env-file=.env apply-layer4.js <branch-name> extracted-docs/LAYER4_${base}_scope.md\n`);
+  console.log(`  node --env-file=.env apply-layer4.js <branch-name> ../ai-specifications/LAYER4_${base}_scope.md\n`);
 }
 
 main().catch(err => {
