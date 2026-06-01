@@ -1,8 +1,6 @@
 define([
 	'dojo/_base/declare',
 	'dojo/_base/lang',
-	'dojo/when',
-	'dojo/Deferred',
 	'dojo/Stateful',
 	'dijit/registry',
 	'dijit/_WidgetBase',
@@ -16,8 +14,6 @@ define([
 	'./TodoFocus'
 ], function (declare,
 	lang,
-	when,
-	Deferred,
 	Stateful,
 	registry,
 	_WidgetBase,
@@ -54,15 +50,11 @@ define([
 
 		invokeSaveEdits: function () {
 			// For handling input's blur event, make sure change event has been fired
-			var dfd = new Deferred();
-			setTimeout(lang.hitch(this, function () {
-				when(this.saveEdits(), function (data) {
-					dfd.resolve(data);
-				}, function (e) {
-					dfd.reject(e);
-				});
-			}), 0);
-			return dfd.promise;
+			return new Promise(lang.hitch(this, function (resolve, reject) {
+				setTimeout(lang.hitch(this, function () {
+					Promise.resolve(this.saveEdits()).then(resolve, reject);
+				}), 0);
+			}));
 		},
 
 		saveEdits: function (event) {
@@ -82,7 +74,7 @@ define([
 				}
 			}
 			if (blur || goAhead) {
-				progress = when(progress, lang.hitch(this, function () {
+				progress = Promise.resolve(progress).then(lang.hitch(this, function () {
 					this.todosWidget.set('editedTodo', null);
 				}), lang.hitch(this, function (e) {
 					this.todosWidget.set('editedTodo', null);
@@ -112,7 +104,7 @@ define([
 		},
 
 		removeTodo: function () {
-			return when(this.todosWidget.removeTodo(this.target), lang.hitch(this, this.destroyRecursive));
+			return Promise.resolve(this.todosWidget.removeTodo(this.target)).then(lang.hitch(this, this.destroyRecursive));
 		}
 	});
 });

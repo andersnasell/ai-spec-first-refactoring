@@ -3,7 +3,6 @@ define([
 	'dojo/_base/array',
 	'dojo/_base/lang',
 	'dojo/router',
-	'dojo/when',
 	'dojo/Stateful',
 	'dijit/_WidgetBase',
 	'dijit/_TemplatedMixin',
@@ -23,7 +22,6 @@ define([
 	array,
 	lang,
 	router,
-	when,
 	Stateful,
 	_WidgetBase,
 	_TemplatedMixin,
@@ -178,14 +176,15 @@ define([
 					title: title,
 					completed: false
 				};
-				ret = when(this.addStore(data), lang.hitch(this, function () {
-					this.get('todos').push(new Stateful(data));
-					this.set('newTodo', '');
-					this.set('saving', false);
-				}), lang.hitch(this, function (e) {
-					this.set('saving', false);
+				var self = this;
+				ret = Promise.resolve(this.addStore(data)).then(function () {
+					self.get('todos').push(new Stateful(data));
+					self.set('newTodo', '');
+					self.set('saving', false);
+				}, function (e) {
+					self.set('saving', false);
 					throw e;
-				}));
+				});
 			}
 			event.preventDefault();
 			return ret;
@@ -195,25 +194,27 @@ define([
 			this.set('saving', true);
 			var data = lang.mixin({}, todo);
 			delete data.isEditing;
-			return when(this.putStore(data), lang.hitch(this, function () {
-				this.set('saving', false);
-			}), lang.hitch(this, function (e) {
-				this.set('saving', false);
+			var self = this;
+			return Promise.resolve(this.putStore(data)).then(function () {
+				self.set('saving', false);
+			}, function (e) {
+				self.set('saving', false);
 				todo.set('title', originalTitle);
 				todo.set('completed', originalCompleted);
 				throw e;
-			}));
+			});
 		},
 
 		removeTodo: function (todo) {
 			this.set('saving', true);
-			return when(this.removeStore(this.store.getIdentity(todo)), lang.hitch(this, function () {
-				this.set('saving', false);
-				this.get('todos').splice(array.indexOf(this.get('todos'), todo), 1);
-			}), lang.hitch(this, function (e) {
-				this.set('saving', false);
+			var self = this;
+			return Promise.resolve(this.removeStore(this.store.getIdentity(todo))).then(function () {
+				self.set('saving', false);
+				self.get('todos').splice(array.indexOf(self.get('todos'), todo), 1);
+			}, function (e) {
+				self.set('saving', false);
 				throw e;
-			}));
+			});
 		},
 
 		replaceTodo: function (oldTodo, newTodo) {
