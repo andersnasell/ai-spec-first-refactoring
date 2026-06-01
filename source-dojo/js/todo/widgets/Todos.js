@@ -1,6 +1,5 @@
 define([
 	'dojo/_base/declare',
-	'dojo/_base/array',
 	'dojo/_base/lang',
 	'dojo/router',
 	'dojo/Stateful',
@@ -19,7 +18,6 @@ define([
 	'./CSSToggleWidget',
 	'./TodoEnter'
 ], function (declare,
-	array,
 	lang,
 	router,
 	Stateful,
@@ -210,7 +208,8 @@ define([
 			var self = this;
 			return Promise.resolve(this.removeStore(this.store.getIdentity(todo))).then(function () {
 				self.set('saving', false);
-				self.get('todos').splice(array.indexOf(self.get('todos'), todo), 1);
+				var todos = self.get('todos');
+				todos.splice(todos.indexOf(todo), 1);
 			}, function (e) {
 				self.set('saving', false);
 				throw e;
@@ -226,7 +225,7 @@ define([
 
 		markAll: function () {
 			var current = this.get('areAllChecked');
-			array.forEach(this.get('todos'), function (todo) {
+			this.get('todos').forEach(function (todo) {
 				var old = todo.get('completed');
 				if (old !== current) {
 					todo.set('completed', current);
@@ -236,7 +235,7 @@ define([
 		},
 
 		clearCompletedTodos: function () {
-			array.forEach(this.get('todos').slice(), function (todo) {
+			this.get('todos').slice().forEach(function (todo) {
 				if (todo.get('completed')) {
 					this.removeTodo(todo);
 				}
