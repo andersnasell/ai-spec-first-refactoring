@@ -263,7 +263,7 @@ async function main() {
   if (!API_KEY) { console.error('Error: ANTHROPIC_API_KEY not set.'); process.exit(1); }
 
   const scopeDoc  = fs.readFileSync(specPath, 'utf-8');
-  const specStem  = path.basename(specPath).replace('_scope.md', '');
+  const specStem  = path.basename(specPath).replace('_scope.md', '').replace(/^LAYER4_/, '');
 
   // Load Layer 2 and 3 docs
   const layer2Doc = readLayer('LAYER2_ARCHITECTURE.md');
