@@ -1,26 +1,10 @@
 // TODO: Remove this file once Dojo provides this feature out-of-the-box.
 define([
 	'dojo/_base/declare',
-	'dojo/has',
 	'dojo/store/util/QueryResults',
 	'dojo/store/util/SimpleQueryEngine'
-], function (declare, has, QueryResults, SimpleQueryEngine) {
+], function (declare, QueryResults, SimpleQueryEngine) {
 	'use strict';
-
-	has.add('array-findindex-api', typeof Array.prototype.findIndex === 'function');
-
-	function findIndex(a, callback, thisObject) {
-		if (has('array-findindex-api')) {
-			return a.findIndex(callback, thisObject);
-		} else {
-			for (var i = 0; i < a.length; i++) {
-				if (callback.call(thisObject, a[i])) {
-					return i;
-				}
-			}
-			return -1;
-		}
-	}
 
 	/**
 	 * Dojo Object Store ({@link http://dojotoolkit.org/reference-guide/dojo/store.html})
@@ -69,7 +53,7 @@ define([
 		 */
 		get: function (id) {
 			var data = this._loadStorage();
-			var index = findIndex(data, function (item) {
+			var index = data.findIndex(function (item) {
 				return this.getIdentity(item) === id;
 			}, this);
 			if (index >= 0) {
@@ -96,7 +80,7 @@ define([
 		put: function (object, options) {
 			var id = options && options.id || this.getIdentity(object) || Math.random();
 			var data = this._loadStorage();
-			var index = findIndex(data, function (item) {
+			var index = data.findIndex(function (item) {
 				return this.getIdentity(item) === id;
 			}, this);
 			data[index >= 0 ? index : data.length] = object;
@@ -125,7 +109,7 @@ define([
 		 */
 		remove: function (id) {
 			var data = this._loadStorage();
-			var index = findIndex(data, function (item) {
+			var index = data.findIndex(function (item) {
 				return this.getIdentity(item) === id;
 			}, this);
 			if (index < 0) {
