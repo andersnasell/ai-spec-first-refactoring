@@ -1,0 +1,14 @@
+{
+  "name": "ai-round-trip-pipeline",
+  "version": "1.0.0",
+  "description": "Extraction and reconstruction pipeline for the AI round-trip migration experiment",
+  "type": "module",
+  "scripts": {
+    "extract": "node --env-file=.env extract.js",
+    "reconstruct": "node --env-file=.env reconstruct.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

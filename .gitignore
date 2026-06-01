@@ -1,0 +1,13 @@
+node_modules/
+source-dojo/node_modules/
+source-dojo/js/lib/
+source-dojo/package-lock.json
+tests/node_modules/
+tests/cypress/screenshots/
+tests/cypress/videos/
+tests/cypress/downloads/
+pipeline/raw-responses/
+.env
+*.env
+.DS_Store
+dist/
