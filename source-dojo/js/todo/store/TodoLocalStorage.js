@@ -2,10 +2,9 @@
 define([
 	'dojo/_base/declare',
 	'dojo/has',
-	'dojo/json',
 	'dojo/store/util/QueryResults',
 	'dojo/store/util/SimpleQueryEngine'
-], function (declare, has, json, QueryResults, SimpleQueryEngine) {
+], function (declare, has, QueryResults, SimpleQueryEngine) {
 	'use strict';
 
 	has.add('array-findindex-api', typeof Array.prototype.findIndex === 'function');
@@ -48,11 +47,11 @@ define([
 		queryEngine: SimpleQueryEngine,
 
 		_loadStorage: function () {
-			return json.parse(localStorage.getItem(this.storageId) || '[]');
+			return JSON.parse(localStorage.getItem(this.storageId) || '[]');
 		},
 
 		_saveStorage: function (data) {
-			localStorage.setItem(this.storageId, json.stringify(data));
+			localStorage.setItem(this.storageId, JSON.stringify(data));
 		},
 
 		/**
