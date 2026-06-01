@@ -222,32 +222,53 @@ function extractSingleFile(text) {
 // System prompt
 // ---------------------------------------------------------------------------
 
-const SYSTEM_PROMPT = `You are a senior JavaScript developer applying a pre-approved Layer 4
-change specification. Depending on the task you will either:
-
-A) MODIFY an existing file — apply only the changes from the spec
-B) GENERATE a new file — create it from scratch using the spec and
-   optionally a reference implementation in another framework
+const SYSTEM_PROMPT_MODIFY = `You are a senior JavaScript developer applying a pre-approved Layer 4
+change specification to a single existing file in a codebase.
 
 You will be given:
 1. A Layer 4 change specification (already reviewed and approved by a human)
 2. Documentation layers for context (Layer 2 and Layer 3)
-3. Either: a reference implementation to translate, or a new-file instruction
+3. The current source file to modify
+
+Your task: Apply ONLY the changes from the Layer 4 specification that relate
+to this specific file. Nothing more, nothing less. Do NOT rewrite the file
+in a different framework or language. Do NOT generate new features.
+
+OUTPUT FORMAT:
+Output the complete modified file in a single code block with a filename
+comment as the very first line:
+
+\`\`\`js
+// filename: Todo.js
+...complete modified file contents...
+\`\`\`
+
+Output the COMPLETE file — not just the changed sections.
+Do NOT add comments explaining what changed.
+Do NOT output anything outside the code block.`;
+
+const SYSTEM_PROMPT_GENERATE = `You are a senior JavaScript developer generating a new file based on
+a pre-approved Layer 4 specification and a reference implementation
+in another framework.
+
+You will be given:
+1. A Layer 4 change specification (already reviewed and approved by a human)
+2. Documentation layers for context (Layer 2 and Layer 3)
+3. A reference implementation to translate (in the source framework)
+
+Your task: Generate the new file as specified in the Layer 4 spec,
+translating the reference implementation into the target framework.
 
 OUTPUT FORMAT:
 Output the complete file in a single code block with a filename
 comment as the very first line:
 
-For JavaScript/Svelte files:
-\`\`\`js
-// filename: Todo.svelte
+\`\`\`svelte
+<!-- filename: Todo.svelte -->
 ...complete file contents...
 \`\`\`
 
-For Svelte files use \`\`\`svelte as the fence language and write
-valid Svelte 5 syntax with <script>, template, and <style> sections.
-
-Output the COMPLETE file — not just the changed sections.
+Output the COMPLETE file.
 Do NOT add comments explaining what changed.
 Do NOT output anything outside the code block.`;
 
@@ -489,7 +510,10 @@ async function main() {
 
     console.log(`  Prompt size: ${(prompt.length / 1024).toFixed(1)} KB`);
 
-    const raw = await callClaude(SYSTEM_PROMPT, prompt);
+    const raw = await callClaude(
+      isNewFile ? SYSTEM_PROMPT_GENERATE : SYSTEM_PROMPT_MODIFY,
+      prompt
+    );
 
     // Save raw response
     const safeFilename = relFilePath.replace(/\//g, '__');
