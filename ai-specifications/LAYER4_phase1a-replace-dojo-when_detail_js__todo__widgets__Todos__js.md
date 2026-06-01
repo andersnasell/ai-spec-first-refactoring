@@ -130,7 +130,7 @@ define([
 					this.get('todos').push(new Stateful(data));
 					this.set('newTodo', '');
 					this.set('saving', false);
-				})).catch(lang.hitch(this, function (e) {
+				}), lang.hitch(this, function (e) {
 					this.set('saving', false);
 					throw e;
 				}));
@@ -171,7 +171,7 @@ define([
 			delete data.isEditing;
 			return Promise.resolve(this.putStore(data)).then(lang.hitch(this, function () {
 				this.set('saving', false);
-			})).catch(lang.hitch(this, function (e) {
+			}), lang.hitch(this, function (e) {
 				this.set('saving', false);
 				todo.set('title', originalTitle);
 				todo.set('completed', originalCompleted);
@@ -207,7 +207,7 @@ define([
 			return Promise.resolve(this.removeStore(this.store.getIdentity(todo))).then(lang.hitch(this, function () {
 				this.set('saving', false);
 				this.get('todos').splice(array.indexOf(this.get('todos'), todo), 1);
-			})).catch(lang.hitch(this, function (e) {
+			}), lang.hitch(this, function (e) {
 				this.set('saving', false);
 				throw e;
 			}));
